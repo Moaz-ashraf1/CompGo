@@ -83,6 +83,13 @@ model Client {
   status        ClientStatus @default(ACTIVE)
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
+  // Where the rider's phone was the last time the app reported it (the home
+  // screen's airport check), and the last time the app talked to us at all.
+  // Admin-only - never part of a client-facing select.
+  lastLat        Float?
+  lastLng        Float?
+  lastLocationAt DateTime?
+  lastSeenAt     DateTime?
 }
 
 model Captain {
@@ -128,6 +135,8 @@ model Captain {
   lastLat             Float?
   lastLng             Float?
   lastLocationAt      DateTime?
+  /// Last time the captain app talked to us (see utils/presence.ts).
+  lastSeenAt          DateTime?
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 }

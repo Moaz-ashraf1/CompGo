@@ -4,6 +4,7 @@ import { verifyAccessToken } from "../utils/jwt.js";
 import { logger } from "../config/logger.js";
 import { isAccountBlocked } from "../utils/accountStatus.js";
 import { prisma } from "../config/prisma.js";
+import { touchLastSeen } from "../utils/presence.js";
 
 let io: SocketIOServer | null = null;
 
@@ -76,12 +77,23 @@ export const initSocket = (httpServer: HttpServer) => {
     }
 
     logger.info("Socket connected", { userId, role });
+    touchLastSeen(role, userId, true);
     socket.on("disconnect", () => {
+      touchLastSeen(role, userId, true);
       logger.info("Socket disconnected", { userId, role });
     });
   });
 
   return io;
+};
+
+/// Accounts of this role with the app connected right now.
+export const connectedAccountIds = (role: "CLIENT" | "CAPTAIN") => {
+  const ids = new Set<string>();
+  for (const socket of io?.sockets.sockets.values() ?? []) {
+    if (socket.data.role === role) ids.add(socket.data.userId as string);
+  }
+  return ids;
 };
 
 export const emitToClient = (

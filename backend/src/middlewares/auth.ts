@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import { StatusCodes } from "http-status-codes";
 import { verifyAccessToken, type AccountRole } from "../utils/jwt.js";
 import { isAccountBlocked, ACCOUNT_BLOCKED_MESSAGE } from "../utils/accountStatus.js";
+import { touchLastSeen } from "../utils/presence.js";
 
 export const authenticate = async (
   req: Request,
@@ -45,6 +46,7 @@ export const authenticate = async (
     role: payload.role,
     familyId: payload.familyId,
   };
+  touchLastSeen(payload.role, payload.sub);
   next();
 };
 

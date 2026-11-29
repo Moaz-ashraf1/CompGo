@@ -27,6 +27,7 @@ import {
   offerSettingsSchema,
 } from "../offers/offers.validation.js";
 import * as familyController from "../family/family.controller.js";
+import * as presenceController from "../presence/presence.controller.js";
 import * as legalController from "../legal/legal.controller.js";
 import { updateLegalPageSchema } from "../legal/legal.validation.js";
 import { rejectSettlementSubmissionSchema } from "../settlement/settlement.validation.js";
@@ -53,6 +54,17 @@ router.use("/auth", authRouter);
 router.use(authenticate, authorize("ADMIN"));
 
 router.get("/me", adminUsersController.getMe);
+
+router.get(
+  "/live/captains",
+  perm("captains", "VIEW"),
+  presenceController.getLiveCaptains,
+);
+router.get(
+  "/live/clients",
+  perm("clients", "VIEW"),
+  presenceController.getLiveClients,
+);
 
 router.get(
   "/family-links",

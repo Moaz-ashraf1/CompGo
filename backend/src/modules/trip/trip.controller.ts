@@ -2,6 +2,7 @@ import asyncHandler from "express-async-handler";
 import type { Request, Response } from "express";
 import { StatusCodes } from "http-status-codes";
 import * as tripService from "./../trip/trip.service.js";
+import { saveClientLocation } from "../../utils/presence.js";
 
 export const requestTrip = asyncHandler(async (req: Request, res: Response) => {
   const trip = await tripService.requestTrip(req.user!.id, req.body);
@@ -48,6 +49,9 @@ export const checkLocation = asyncHandler(async (req: Request, res: Response) =>
     res.status(StatusCodes.BAD_REQUEST).json({ status: "fail", message: "lat and lng are required" });
     return;
   }
+  // The app calls this with the phone's own position, so it doubles as the
+  // rider's "last known location" on the dashboard.
+  saveClientLocation(req.user!.id, lat, lng);
   const result = await tripService.checkLocation(lat, lng);
   res.status(StatusCodes.OK).json({ status: "success", data: result });
 });
