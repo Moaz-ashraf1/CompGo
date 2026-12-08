@@ -97,7 +97,7 @@ router.get(
   "/app-settings",
   authenticate,
   authorize("CAPTAIN"),
-  appSettingsController.getPublicSettings,
+  appSettingsController.getCaptainPublicSettings,
 );
 router.patch(
   "/me/device-token",

@@ -255,6 +255,9 @@ model AppSettings {
   // Digits only, international format, no leading +/00/0 (e.g.
   // "201001234567") - that's what a wa.me/<number> deep link needs.
   supportWhatsappNumber            String?
+  // The captain app's own support number (same format). The one above is the
+  // client app's.
+  captainSupportWhatsappNumber     String?
   supportEmail                     String?
   // Global cancellation-penalty policy (see trip.service.ts ->
   // cancelCaptainTrip): a captain's first `captainCancellationFreeLimit`

@@ -19,6 +19,16 @@ export const getPublicSettings = async () => {
   };
 };
 
+/// The captain app reads the same `supportWhatsappNumber` key the client app
+/// does, so it gets the captain's number under that name - no app update.
+export const getCaptainPublicSettings = async () => {
+  const settings = await appSettingsRepo.findAppSettings();
+  return {
+    ...(await getPublicSettings()),
+    supportWhatsappNumber: settings?.captainSupportWhatsappNumber ?? null,
+  };
+};
+
 export const updateSettings = async (data: UpdateAppSettingsDto) => {
   return appSettingsRepo.upsertAppSettings(data);
 };

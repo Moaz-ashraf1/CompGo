@@ -17,6 +17,13 @@ export const getPublicSettings = asyncHandler(
   },
 );
 
+export const getCaptainPublicSettings = asyncHandler(
+  async (_req: Request, res: Response) => {
+    const settings = await appSettingsService.getCaptainPublicSettings();
+    res.status(StatusCodes.OK).json({ status: "success", data: settings });
+  },
+);
+
 export const updateSettings = asyncHandler(
   async (req: Request, res: Response) => {
     const settings = await appSettingsService.updateSettings(req.body);
@@ -36,6 +43,8 @@ export const getSupportContact = asyncHandler(
       status: "success",
       data: {
         supportWhatsappNumber: settings?.supportWhatsappNumber ?? null,
+        captainSupportWhatsappNumber:
+          settings?.captainSupportWhatsappNumber ?? null,
         supportEmail: settings?.supportEmail ?? null,
       },
     });
