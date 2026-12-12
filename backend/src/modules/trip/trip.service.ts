@@ -18,7 +18,11 @@ import {
 import * as benefits from "../offers/benefits.service.js";
 import { notifyWatchers } from "../family/family.service.js";
 import { splitFare, tripCompanyShare, type CommissionCategory } from "../../utils/commission.js";
-import { isPointInsidePolygon, haversineDistanceKm } from "../../utils/geo.js";
+import {
+  isPointInsidePolygon,
+  distanceToPolygonEdgeMeters,
+  haversineDistanceKm,
+} from "../../utils/geo.js";
 import { getDrivingDistanceKm, getDrivingRoute } from "../../utils/roadDistance.js";
 import { TripStatus, TripType } from "../../generated/prisma/client.js";
 import type {
@@ -103,12 +107,21 @@ const attachCaptainInfoOne = async <T extends { captainId: string | null }>(
   trip: T,
 ) => (await attachCaptainInfo([trip]))[0]!;
 
+/// Phone GPS is often 20-50 m off and a hand-drawn boundary rarely hugs the
+/// wall, so a point this close to the edge still counts as inside.
+const COMPOUND_EDGE_TOLERANCE_METERS = 75;
+
 const resolveIsInsideCompound = async (lat: number, lng: number) => {
   const boundary = await boundaryRepo.findBoundary();
   if (!boundary) throw new NoCompoundBoundaryError();
 
   const points = boundary.points as { lat: number; lng: number }[];
-  return isPointInsidePolygon({ lat, lng }, points);
+  const point = { lat, lng };
+  return (
+    isPointInsidePolygon(point, points) ||
+    distanceToPolygonEdgeMeters(point, points) <=
+      COMPOUND_EDGE_TOLERANCE_METERS
+  );
 };
 
 /// For the client app: is this location inside the compound? Used to hide

@@ -40,3 +40,34 @@ export const haversineDistanceKm = (a: GeoPoint, b: GeoPoint): number => {
 
   return EARTH_RADIUS_KM * 2 * Math.asin(Math.sqrt(h));
 };
+
+/// Shortest distance in metres from a point to the outline of a polygon.
+/// Works on a flat local projection, which is exact enough at compound scale.
+export const distanceToPolygonEdgeMeters = (
+  point: GeoPoint,
+  polygon: GeoPoint[],
+): number => {
+  const metersPerDegree = (EARTH_RADIUS_KM * 1000 * Math.PI) / 180;
+  const lngScale = Math.cos((point.lat * Math.PI) / 180);
+  // Polygon corners relative to the point, in metres (x east, y north).
+  const local = polygon.map((p) => ({
+    x: (p.lng - point.lng) * metersPerDegree * lngScale,
+    y: (p.lat - point.lat) * metersPerDegree,
+  }));
+
+  let best = Infinity;
+  for (let i = 0; i < local.length; i++) {
+    const a = local[i]!;
+    const b = local[(i + 1) % local.length]!;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lengthSquared = dx * dx + dy * dy;
+    // Where the closest spot on this side is, clamped to the side itself.
+    const t =
+      lengthSquared === 0
+        ? 0
+        : Math.max(0, Math.min(1, -(a.x * dx + a.y * dy) / lengthSquared));
+    best = Math.min(best, Math.hypot(a.x + t * dx, a.y + t * dy));
+  }
+  return best;
+};
