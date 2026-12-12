@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const registerCaptainSchema = z.object({
+const captainSignupFields = z.object({
   name: z
     .string()
     .min(2, "Name must be at least 2 characters")
@@ -17,18 +17,47 @@ export const registerCaptainSchema = z.object({
 
   nationalIdImage: z.string().min(1),
 
-  licenseImage: z.string().min(1),
+  // Licenses, plate and model: required for everything but a bicycle
+  // (checked below).
+  licenseImage: z.string().min(1).optional(),
 
-  vehicleLicenseImage: z.string().min(1),
+  vehicleLicenseImage: z.string().min(1).optional(),
 
   vehiclePhoto: z.string().min(1).optional(),
 
-  vehicleNumber: z.string().min(2, "Vehicle number is required").max(50),
+  vehicleNumber: z.string().min(2, "Vehicle number is required").max(50).optional(),
 
   vehicleType: z.enum(["MOTORCYCLE", "CAR", "BICYCLE"]),
 
-  vehicleModel: z.string().min(2, "Vehicle model is required").max(100),
+  vehicleModel: z.string().min(2, "Vehicle model is required").max(100).optional(),
 });
+
+export const registerCaptainSchema = captainSignupFields
+  .superRefine((data, ctx) => {
+    if (data.vehicleType === "BICYCLE") return;
+    const required = [
+      ["licenseImage", "Driving license image is required"],
+      ["vehicleLicenseImage", "Vehicle license image is required"],
+      ["vehicleNumber", "Vehicle number is required"],
+      ["vehicleModel", "Vehicle model is required"],
+    ] as const;
+    for (const [field, message] of required) {
+      if (!data[field]) ctx.addIssue({ code: "custom", path: [field], message });
+    }
+  })
+  // A bicycle account keeps none of these, whatever an app build sends.
+  .transform((data) =>
+    data.vehicleType === "BICYCLE"
+      ? {
+          ...data,
+          licenseImage: undefined,
+          vehicleLicenseImage: undefined,
+          vehiclePhoto: undefined,
+          vehicleNumber: undefined,
+          vehicleModel: undefined,
+        }
+      : data,
+  );
 
 export const loginCaptainSchema = z.object({
   phone: z

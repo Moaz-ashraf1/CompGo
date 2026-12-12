@@ -55,14 +55,6 @@ export const pushToAccount = async (accountId: string, payload: PushPayload) => 
   );
 };
 
-export const pushToAllCaptains = async (payload: PushPayload) => {
-  const tokens = await deviceTokenRepo.findAllCaptainTokens();
-  await sendToTokens(
-    tokens.map((t) => t.token),
-    payload,
-  );
-};
-
 export const pushToCaptains = async (
   captainIds: string[],
   payload: PushPayload,

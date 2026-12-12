@@ -20,9 +20,9 @@ export const registerCaptain = async (data: RegisterCaptainDTO) => {
     throw new CaptainAlreadyExistsError();
   }
 
-  const existingVehicle = await authRepo.findCaptainByVehicleNumber(
-    data.vehicleNumber,
-  );
+  const existingVehicle = data.vehicleNumber
+    ? await authRepo.findCaptainByVehicleNumber(data.vehicleNumber)
+    : null;
 
   if (existingVehicle) {
     throw new VehicleNumberAlreadyInUseError();

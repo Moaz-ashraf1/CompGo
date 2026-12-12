@@ -32,16 +32,6 @@ export const captainSafeSelect = {
   updatedAt: true,
 } as const;
 
-/// Just IDs - used to fan a notification out to every captain (see
-/// notification.service.ts -> notifyAllCaptains), where the full profile
-/// select would be wasted work.
-export const findAllCaptainIds = async () => {
-  return prisma.captain.findMany({
-    where: { status: "ACTIVE" },
-    select: { id: true },
-  });
-};
-
 export const findCaptainByPhone = async (phone: string) => {
   return prisma.captain.findUnique({
     where: {
@@ -53,20 +43,12 @@ export const findCaptainByPhone = async (phone: string) => {
   });
 };
 
-/// Used to fan a `trip:new`/notification out to only the captains eligible
-/// to accept a `femaleCaptainOnly` trip (see trip.service.ts ->
-/// requestTrip and notification.service.ts -> notifyFemaleCaptains).
-export const findFemaleCaptainIds = async () => {
+/// Who a new trip can be offered to - filtered by gender and vehicle in
+/// trip.service.ts -> dispatchTripToCaptains.
+export const findDispatchCaptains = async () => {
   return prisma.captain.findMany({
-    where: { gender: "FEMALE", status: "ACTIVE" },
-    select: { id: true },
-  });
-};
-
-export const findMaleCaptainIds = async () => {
-  return prisma.captain.findMany({
-    where: { gender: "MALE", status: "ACTIVE" },
-    select: { id: true },
+    where: { status: "ACTIVE" },
+    select: { id: true, gender: true, vehicleType: true },
   });
 };
 

@@ -100,7 +100,8 @@ model Captain {
   passwordHash        String
   profilePhoto        String?
   nationalIdImage     String
-  licenseImage        String
+  // Licenses, plate and model are null only for a bicycle captain.
+  licenseImage        String?
   // The vehicle's own registration/license photo, distinct from
   // `licenseImage` (the captain's personal driving license). Nullable
   // since captains registered before this field existed have none -
@@ -110,9 +111,9 @@ model Captain {
   // Photo of the car itself (shown to clients and in the dashboard).
   // Nullable: older captains have none.
   vehiclePhoto        String?
-  vehicleNumber       String        @unique
+  vehicleNumber       String?       @unique
   vehicleType         VehicleType
-  vehicleModel        String
+  vehicleModel        String?
   amountDue           Decimal       @default(0) @db.Decimal(10, 2)
   // Admin-configurable per captain - how often (in days) this captain's
   // dues should be collected/settled in person. Null means no cycle is
@@ -417,6 +418,9 @@ model PricingConfig {
   orderOutsideCompoundPrice  Decimal?                   @db.Decimal(10, 2)
   commissionPercentage       Decimal                    @default(15) @db.Decimal(5, 2)
   airportPrice               Decimal                    @db.Decimal(10, 2)
+  // Motorcycle/scooter ride prices (see utils/motorcyclePricing.ts). Null =
+  // same as the car.
+  motorcyclePricing          Json?
   // How a RIDE trip starting outside the compound gets priced (see
   // trip.service.ts -> calculatePrice):
   //   PER_KM (default, original behaviour) - full distance * rideOutsidePricePerKm
@@ -471,6 +475,8 @@ model Trip {
   dropoffLng           Decimal?      @db.Decimal(10, 7)
   dropoffLabel         String?
   isInsideCompound     Boolean
+  // RIDE only: the vehicle the rider picked (CAR or MOTORCYCLE). Null = car.
+  requestedVehicleType VehicleType?
   distanceKm           Decimal?      @db.Decimal(10, 2)
   price                Decimal       @db.Decimal(10, 2)
   cancelReason         String?

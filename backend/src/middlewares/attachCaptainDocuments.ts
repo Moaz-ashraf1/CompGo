@@ -15,19 +15,31 @@ export const attachCaptainDocuments = (
   const licenseFile = files?.licenseImage?.[0];
   const vehicleLicenseFile = files?.vehicleLicenseImage?.[0];
 
-  if (!profilePhotoFile || !nationalIdFile || !licenseFile || !vehicleLicenseFile) {
+  // A bicycle captain only sends their photo and national ID.
+  const needsLicenses = req.body.vehicleType !== "BICYCLE";
+
+  if (
+    !profilePhotoFile ||
+    !nationalIdFile ||
+    (needsLicenses && (!licenseFile || !vehicleLicenseFile))
+  ) {
     res.status(StatusCodes.BAD_REQUEST).json({
       status: "fail",
-      message:
-        "profilePhoto, nationalIdImage, licenseImage and vehicleLicenseImage files are required",
+      message: needsLicenses
+        ? "profilePhoto, nationalIdImage, licenseImage and vehicleLicenseImage files are required"
+        : "profilePhoto and nationalIdImage files are required",
     });
     return;
   }
 
   req.body.profilePhoto = `/uploads/captains/${profilePhotoFile.filename}`;
   req.body.nationalIdImage = `/uploads/captains/${nationalIdFile.filename}`;
-  req.body.licenseImage = `/uploads/captains/${licenseFile.filename}`;
-  req.body.vehicleLicenseImage = `/uploads/captains/${vehicleLicenseFile.filename}`;
+  if (licenseFile) {
+    req.body.licenseImage = `/uploads/captains/${licenseFile.filename}`;
+  }
+  if (vehicleLicenseFile) {
+    req.body.vehicleLicenseImage = `/uploads/captains/${vehicleLicenseFile.filename}`;
+  }
 
   // Optional so already-installed app builds (which do not send it) can still register.
   const vehiclePhotoFile = files?.vehiclePhoto?.[0];

@@ -16,6 +16,23 @@ export const updatePricingSchema = z
     // trip.service.ts -> calculatePrice).
     orderOutsideCompoundPrice: z.number().positive().optional(),
     airportPrice: z.number().positive(),
+    // Motorcycle ride prices. Omitted leaves them unchanged; null goes back
+    // to charging the same as a car.
+    motorcyclePricing: z
+      .object({
+        insidePrice: z.number().positive(),
+        insideShare: z.number().min(0),
+        meterFee: z.number().min(0),
+        bandLimitKm: z.number().positive(),
+        rateNearKm: z.number().positive(),
+        rateFarKm: z.number().positive(),
+      })
+      .refine((m) => m.insideShare <= m.insidePrice, {
+        message: "insideShare cannot exceed insidePrice",
+        path: ["insideShare"],
+      })
+      .nullable()
+      .optional(),
     commissionPercentage: z.number().min(0).max(100),
     // How a RIDE trip starting outside the compound gets priced (see
     // trip.service.ts -> calculatePrice). Only the field(s) the chosen

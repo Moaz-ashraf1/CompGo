@@ -10,6 +10,8 @@ export const createTripSchema = z
     dropoffLng: z.number().min(-180).max(180).optional(),
     dropoffLabel: z.string().min(2).max(150).optional(),
     paymentMethod: z.enum(["CASH", "INSTAPAY", "WALLET"]).optional(),
+    // RIDE only. Omitted (older app builds) means a car.
+    requestedVehicleType: z.enum(["CAR", "MOTORCYCLE"]).optional(),
     // Advance-booking details - currently accepted and stored, but the
     // trip is still matched immediately on request (no scheduler holds it
     // until scheduledAt yet). Only meaningful for AIRPORT trips.

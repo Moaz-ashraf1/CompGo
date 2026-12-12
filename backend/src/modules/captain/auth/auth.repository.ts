@@ -11,12 +11,13 @@ export const createCaptain = async (data: {
   passwordHash: string;
   profilePhoto: string;
   nationalIdImage: string;
-  licenseImage: string;
-  vehicleLicenseImage: string;
+  // Licenses, plate and model are absent for a bicycle.
+  licenseImage?: string;
+  vehicleLicenseImage?: string;
   vehiclePhoto?: string;
-  vehicleNumber: string;
+  vehicleNumber?: string;
   vehicleType: "MOTORCYCLE" | "CAR" | "BICYCLE";
-  vehicleModel: string;
+  vehicleModel?: string;
 }) => {
   return prisma.captain.create({ data });
 };

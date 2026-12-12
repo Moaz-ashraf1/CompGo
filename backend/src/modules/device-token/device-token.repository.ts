@@ -33,13 +33,6 @@ export const findTokensByAccountId = async (accountId: string) => {
   });
 };
 
-export const findAllCaptainTokens = async () => {
-  return prisma.deviceToken.findMany({
-    where: { role: "CAPTAIN" },
-    select: { token: true },
-  });
-};
-
 export const findCaptainTokensByIds = async (captainIds: string[]) => {
   if (captainIds.length === 0) return [];
   return prisma.deviceToken.findMany({

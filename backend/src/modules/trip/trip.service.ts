@@ -11,9 +11,7 @@ import {
 } from "../../realtime/socket.js";
 import {
   notifyAccount,
-  notifyAllCaptains,
-  notifyFemaleCaptains,
-  notifyMaleCaptains,
+  notifyCaptains,
 } from "../notification/notification.service.js";
 import * as benefits from "../offers/benefits.service.js";
 import { notifyWatchers } from "../family/family.service.js";
@@ -24,7 +22,14 @@ import {
   haversineDistanceKm,
 } from "../../utils/geo.js";
 import { getDrivingDistanceKm, getDrivingRoute } from "../../utils/roadDistance.js";
-import { TripStatus, TripType } from "../../generated/prisma/client.js";
+import { canVehicleServe } from "../../utils/vehicles.js";
+import { motorcycleConfig } from "../../utils/motorcyclePricing.js";
+import {
+  TripStatus,
+  TripType,
+  type PricingConfig,
+  type VehicleType,
+} from "../../generated/prisma/client.js";
 import type {
   CreateTripDTO,
   CancelTripDTO,
@@ -133,15 +138,15 @@ export const checkLocation = async (lat: number, lng: number) => {
   return { isInsideCompound: await resolveIsInsideCompound(lat, lng) };
 };
 
-const calculatePrice = async (params: {
-  type: TripType;
-  isInsideCompound: boolean;
-  distanceKm: number | null;
-  placesCount: number | null;
-}) => {
-  const pricing = await pricingRepo.findPricingConfig();
-  if (!pricing) throw new NoPricingConfigError();
-
+const calculatePrice = (
+  params: {
+    type: TripType;
+    isInsideCompound: boolean;
+    distanceKm: number | null;
+    placesCount: number | null;
+  },
+  pricing: PricingConfig,
+) => {
   if (params.type === TripType.AIRPORT) {
     return Number(pricing.airportPrice) + Number(pricing.airportCardFee ?? 0);
   }
@@ -246,6 +251,7 @@ const dispatchTripToCaptains = async (trip: {
   type: TripType;
   clientId: string;
   femaleCaptainOnly: boolean;
+  requestedVehicleType: VehicleType | null;
 }) => {
   const [withClient] = await attachClientInfo([trip], { withPhone: false });
   const [client] = await clientRepo.findClientGendersByIds([trip.clientId]);
@@ -254,18 +260,16 @@ const dispatchTripToCaptains = async (trip: {
     body: `طلب ${TYPE_LABELS[trip.type]} جديد بالقرب منك`,
     data: { tripId: trip.id, type: "trip:new" },
   };
-  if (trip.femaleCaptainOnly) {
-    const femaleCaptains = await captainRepo.findFemaleCaptainIds();
-    femaleCaptains.forEach((c) => emitToCaptain(c.id, "trip:new", withClient));
-    void notifyFemaleCaptains(notifyPayload);
-  } else if (client?.gender === "FEMALE") {
-    emitToCaptainsBroadcast("trip:new", withClient);
-    void notifyAllCaptains(notifyPayload);
-  } else {
-    const maleCaptains = await captainRepo.findMaleCaptainIds();
-    maleCaptains.forEach((c) => emitToCaptain(c.id, "trip:new", withClient));
-    void notifyMaleCaptains(notifyPayload);
-  }
+  const captains = await captainRepo.findDispatchCaptains();
+  const ids = captains
+    .filter(
+      (c) =>
+        isTripVisibleToCaptain(trip, client?.gender, c.gender) &&
+        canVehicleServe(c.vehicleType, trip),
+    )
+    .map((c) => c.id);
+  ids.forEach((id) => emitToCaptain(id, "trip:new", withClient));
+  void notifyCaptains(ids, notifyPayload);
 };
 export const requestTrip = async (clientId: string, data: CreateTripDTO) => {
   const existingActiveTrip = await tripRepo.findActiveTripForClient(clientId);
@@ -324,14 +328,24 @@ export const requestTrip = async (clientId: string, data: CreateTripDTO) => {
       )
     : null;
 
-  const fare = await calculatePrice({
-    type: data.type as TripType,
-    isInsideCompound,
-    distanceKm,
-    placesCount: data.placesCount ?? null,
-  });
-  // calculatePrice already proved a pricing config exists.
-  const pricingConfig = (await pricingRepo.findPricingConfig())!;
+  const requestedVehicleType =
+    data.type === "RIDE" ? (data.requestedVehicleType ?? "CAR") : null;
+  const basePricing = await pricingRepo.findPricingConfig();
+  if (!basePricing) throw new NoPricingConfigError();
+  const pricingConfig =
+    requestedVehicleType === "MOTORCYCLE"
+      ? motorcycleConfig(basePricing)
+      : basePricing;
+
+  const fare = calculatePrice(
+    {
+      type: data.type as TripType,
+      isInsideCompound,
+      distanceKm,
+      placesCount: data.placesCount ?? null,
+    },
+    pricingConfig,
+  );
   const { price, companyShare } = splitFare(
     fare,
     commissionCategoryFor(data.type as TripType, isInsideCompound),
@@ -357,6 +371,7 @@ export const requestTrip = async (clientId: string, data: CreateTripDTO) => {
       dropoffLabel:
         data.dropoffLabel ?? (data.type === "AIRPORT" ? AIRPORT_LABEL : null),
       isInsideCompound,
+      requestedVehicleType,
       distanceKm,
       price,
       companyShare,
@@ -547,8 +562,10 @@ export const getAvailableTrips = async (captainId: string) => {
     ...new Set(trips.map((t) => t.clientId)),
   ]);
   const genderById = new Map(genders.map((c) => [c.id, c.gender]));
-  const visible = trips.filter((t) =>
-    isTripVisibleToCaptain(t, genderById.get(t.clientId), captain?.gender),
+  const visible = trips.filter(
+    (t) =>
+      isTripVisibleToCaptain(t, genderById.get(t.clientId), captain?.gender) &&
+      canVehicleServe(captain?.vehicleType, t),
   );
   return attachClientInfo(visible, { withPhone: false });
 };
@@ -562,7 +579,10 @@ export const acceptTrip = async (captainId: string, tripId: string) => {
     throw new TripRestrictedToFemaleCaptainsError();
   }
   const [client] = await clientRepo.findClientGendersByIds([trip.clientId]);
-  if (!isTripVisibleToCaptain(trip, client?.gender, captain?.gender)) {
+  if (
+    !isTripVisibleToCaptain(trip, client?.gender, captain?.gender) ||
+    !canVehicleServe(captain?.vehicleType, trip)
+  ) {
     throw new TripNotAvailableForCaptainError();
   }
 

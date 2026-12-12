@@ -4,11 +4,9 @@ import * as clientRepo from "../client/client.repo.js";
 import {
   emitToClient,
   emitToCaptain,
-  emitToCaptainsBroadcast,
 } from "../../realtime/socket.js";
 import {
   pushToAccount,
-  pushToAllCaptains,
   pushToCaptains,
 } from "../../realtime/push.js";
 import type { AccountRole } from "../../generated/prisma/client.js";
@@ -46,50 +44,9 @@ export const notifyAccount = async (
   void pushToAccount(accountId, payload);
 };
 
-export const notifyAllCaptains = async (payload: NotifyPayload) => {
-  const captains = await captainRepo.findAllCaptainIds();
-  await notificationRepo.createNotificationsForAccounts(
-    captains.map((c) => c.id),
-    {
-      role: "CAPTAIN",
-      title: payload.title,
-      body: payload.body,
-      data: payload.data,
-    },
-  );
-
-  emitToCaptainsBroadcast("notification:new", payload);
-  void pushToAllCaptains(payload);
-};
-
-/// Same as `notifyAllCaptains`, but only for FEMALE captains - used for a
-/// `femaleCaptainOnly` trip so male captains never see a notification for
-/// something they structurally can't accept (see trip.service.ts ->
-/// requestTrip).
-export const notifyFemaleCaptains = async (payload: NotifyPayload) => {
-  const captains = await captainRepo.findFemaleCaptainIds();
-  const ids = captains.map((c) => c.id);
-  if (ids.length === 0) return;
-
-  await notificationRepo.createNotificationsForAccounts(ids, {
-    role: "CAPTAIN",
-    title: payload.title,
-    body: payload.body,
-    data: payload.data,
-  });
-
-  for (const id of ids) {
-    emitToCaptain(id, "notification:new", payload);
-  }
-  void pushToCaptains(ids, payload);
-};
-
-/// Mirror of `notifyFemaleCaptains` for trips that only MALE captains may
-/// see (a male client's trip - female captains only work female clients'
-/// trips, see trip.service.ts -> isTripVisibleToCaptain).
-export const notifyMaleCaptains = async (payload: NotifyPayload) => {
-  const captains = await captainRepo.findMaleCaptainIds();
-  const ids = captains.map((c) => c.id);
+/// One notification for a chosen set of captains (e.g. those who can take a
+/// new trip).
+export const notifyCaptains = async (ids: string[], payload: NotifyPayload) => {
   if (ids.length === 0) return;
 
   await notificationRepo.createNotificationsForAccounts(ids, {
